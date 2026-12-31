@@ -1,4 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { auditionAnalogRytmVoice, triggerAnalogRytmStep } from './audio/analogRytmEngine';
+import {
+  ANALOG_RYTM_STORAGE_KEY,
+  AnalogRytmState,
+  clearRytmVoice,
+  createInitialAnalogRytmState,
+  loadRytmPreset,
+  parseStoredAnalogRytmState,
+  RYTM_PRESETS,
+  toggleRytmMute,
+  toggleRytmStep,
+  updateRytmEncoder,
+} from './core/analogRytmLogic';
 import { auditionOctatrackTrack, triggerOctatrackStep } from './audio/octatrackEngine';
 import {
   clearOctatrackTrack,
@@ -84,6 +97,7 @@ import {
   toggleTrackMute,
   adjustTrackLevel,
 } from './core/sequencerLogic';
+import { AnalogRytmShell } from './components/AnalogRytmShell';
 import { Mpc3000Shell } from './components/Mpc3000Shell';
 import { OctatrackShell } from './components/OctatrackShell';
 import { PlaydateShell } from './components/PlaydateShell';
@@ -123,7 +137,7 @@ function loadInitialState(): SequencerState {
   return stored;
 }
 
-type UnitMode = 'SEQUENTIA' | 'TR808' | 'R8' | 'MPC3000' | 'TR909' | 'OCTATRACK' | 'ALL';
+type UnitMode = 'SEQUENTIA' | 'TR808' | 'R8' | 'MPC3000' | 'TR909' | 'OCTATRACK' | 'RYTM' | 'ALL';
 
 function loadInitialUnitMode(): UnitMode {
   if (typeof window !== 'undefined') {
@@ -134,6 +148,7 @@ function loadInitialUnitMode(): UnitMode {
     if (u === 'mpc' || u === 'mpc3000' || u === 'mpc-3000') return 'MPC3000';
     if (u === '909' || u === 'tr909' || u === 'tr-909') return 'TR909';
     if (u === 'ot' || u === 'octa' || u === 'octatrack') return 'OCTATRACK';
+    if (u === 'rytm' || u === 'analog-rytm' || u === 'analogrytm' || u === 'ar') return 'RYTM';
     if (u === 'all' || u === 'dual' || u === 'both' || u === 'rack') return 'ALL';
     if (u === 'sequentia') return 'SEQUENTIA';
   }
@@ -165,6 +180,11 @@ function loadInitialOctatrackState(): OctatrackState {
   return parseStoredOctatrackState(window.localStorage.getItem(OCTATRACK_STORAGE_KEY));
 }
 
+function loadInitialRytmState(): AnalogRytmState {
+  if (typeof window === 'undefined') return createInitialAnalogRytmState();
+  return parseStoredAnalogRytmState(window.localStorage.getItem(ANALOG_RYTM_STORAGE_KEY));
+}
+
 export default function App() {
   const [unitMode, setUnitMode] = useState<UnitMode>(loadInitialUnitMode);
   const [state, setState] = useState<SequencerState>(loadInitialState);
@@ -173,6 +193,7 @@ export default function App() {
   const [mpcState, setMpcState] = useState<Mpc3000State>(loadInitialMpcState);
   const [tr909State, setTr909State] = useState<Tr909State>(loadInitialTr909State);
   const [octatrackState, setOctatrackState] = useState<OctatrackState>(loadInitialOctatrackState);
+  const [rytmState, setRytmState] = useState<AnalogRytmState>(loadInitialRytmState);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playheadStep, setPlayheadStep] = useState(0);
   const [currentBar, setCurrentBar] = useState(0);
@@ -195,6 +216,16 @@ export default function App() {
   tr909Ref.current = tr909State;
   const octatrackRef = useRef(octatrackState);
   octatrackRef.current = octatrackState;
+  const rytmRef = useRef(rytmState);
+  rytmRef.current = rytmState;
+
+  // Keep the active unit tab visible inside the horizontal switcher on narrow mobile viewports
+  useEffect(() => {
+    const activeTab = document.querySelector('[aria-label="Hardware unit view"] [aria-pressed="true"]');
+    if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+      activeTab.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'center' });
+    }
+  }, [unitMode]);
 
   // Persist to localStorage whenever state meaningfully changes
   useEffect(() => {
@@ -253,7 +284,19 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [octatrackState]);
 
-  // Connect TR-808, R-8, MPC3000, TR-909, and Octatrack to shared sample-accurate clock & master bus
+  // Persist Analog Rytm MKII state to localStorage (debounced so QPER/encoder drags stay smooth)
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(ANALOG_RYTM_STORAGE_KEY, JSON.stringify(rytmState));
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 200);
+    return () => window.clearTimeout(id);
+  }, [rytmState]);
+
+  // Connect TR-808, R-8, MPC3000, TR-909, Octatrack, and Analog Rytm to shared sample-accurate clock & master bus
   useEffect(() => {
     const useSequentia = unitMode === 'SEQUENTIA' || unitMode === 'ALL';
     const useTr808 = unitMode === 'TR808' || unitMode === 'ALL';
@@ -261,6 +304,7 @@ export default function App() {
     const useMpc = unitMode === 'MPC3000' || unitMode === 'ALL';
     const useTr909 = unitMode === 'TR909' || unitMode === 'ALL';
     const useOctatrack = unitMode === 'OCTATRACK' || unitMode === 'ALL';
+    const useRytm = unitMode === 'RYTM' || unitMode === 'ALL';
 
     synthEngine.setSequentiaMuted(!useSequentia);
 
@@ -319,12 +363,24 @@ export default function App() {
         : null,
     );
 
+    synthEngine.registerExternalStepHook(
+      'rytm',
+      useRytm
+        ? (ctx, time, stepIdx) => {
+            const master = synthEngine.getMasterContext();
+            if (!master) return;
+            triggerAnalogRytmStep(ctx, time, stepIdx, rytmRef.current, master.destination, master.noiseBuffer);
+          }
+        : null,
+    );
+
     return () => {
       synthEngine.registerExternalStepHook('tr808', null);
       synthEngine.registerExternalStepHook('r8', null);
       synthEngine.registerExternalStepHook('mpc3000', null);
       synthEngine.registerExternalStepHook('tr909', null);
       synthEngine.registerExternalStepHook('octatrack', null);
+      synthEngine.registerExternalStepHook('rytm', null);
       synthEngine.setSequentiaMuted(false);
     };
   }, [unitMode]);
@@ -577,7 +633,8 @@ export default function App() {
         unitMode === 'R8' ||
         unitMode === 'MPC3000' ||
         unitMode === 'TR909' ||
-        unitMode === 'OCTATRACK'
+        unitMode === 'OCTATRACK' ||
+        unitMode === 'RYTM'
       ) {
         return;
       } else if (e.key === 'ArrowUp') {
@@ -631,12 +688,6 @@ export default function App() {
         className={`flex w-full flex-wrap items-center justify-between gap-2 ${
           unitMode === 'ALL'
             ? 'max-w-[1440px]'
-            : unitMode === 'TR808' ||
-              unitMode === 'R8' ||
-              unitMode === 'MPC3000' ||
-              unitMode === 'TR909' ||
-              unitMode === 'OCTATRACK'
-            ? 'max-w-[1000px]'
             : 'max-w-[1040px]'
         }`}
       >
@@ -659,6 +710,7 @@ export default function App() {
                 { id: 'MPC3000', label: 'MPC3000' },
                 { id: 'TR909', label: 'TR-909' },
                 { id: 'OCTATRACK', label: 'Octatrack' },
+                { id: 'RYTM', label: 'Rytm' },
                 { id: 'ALL', label: 'All' },
               ] as const
             ).map((opt) => (
@@ -738,7 +790,8 @@ export default function App() {
                 unitMode === 'R8' ||
                 unitMode === 'MPC3000' ||
                 unitMode === 'TR909' ||
-                unitMode === 'OCTATRACK'
+                unitMode === 'OCTATRACK' ||
+                unitMode === 'RYTM'
               ) {
                 setUnitMode('SEQUENTIA');
                 handleSelectTab('SET');
@@ -1291,6 +1344,76 @@ export default function App() {
             }
           />
         )}
+        {(unitMode === 'RYTM' || unitMode === 'ALL') && (
+          <AnalogRytmShell
+            state={rytmState}
+            bpm={state.bpm}
+            isPlaying={isPlaying}
+            playheadStep={playheadStep}
+            onChangeBpm={(bpm) =>
+              setState((prev) => ({
+                ...prev,
+                bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, bpm)),
+              }))
+            }
+            onTogglePlay={togglePlay}
+            onSelectVoice={(selectedVoice) =>
+              setRytmState((prev) => ({ ...prev, selectedVoice }))
+            }
+            onAuditionVoice={(voiceId) => auditionAnalogRytmVoice(voiceId, rytmRef.current)}
+            onToggleMute={(voiceId) =>
+              setRytmState((prev) => toggleRytmMute(prev, voiceId))
+            }
+            onSelectPage={(activePage) =>
+              setRytmState((prev) => ({ ...prev, activePage }))
+            }
+            onSelectPadMode={(padMode) =>
+              setRytmState((prev) => ({ ...prev, padMode }))
+            }
+            onUpdateEncoder={(voiceId, key, value) =>
+              setRytmState((prev) => updateRytmEncoder(prev, voiceId, key, value))
+            }
+            onToggleStep={(stepIdx) =>
+              setRytmState((prev) => {
+                const next = toggleRytmStep(prev, prev.selectedVoice, stepIdx);
+                const turnedOn = next.patterns[next.activePatternIndex].steps[prev.selectedVoice][stepIdx];
+                if (turnedOn) auditionAnalogRytmVoice(prev.selectedVoice, next);
+                return next;
+              })
+            }
+            onChangeQper={(qperAmount) =>
+              setRytmState((prev) => ({ ...prev, qperAmount }))
+            }
+            onChangeMainVolume={(mainVolume) =>
+              setRytmState((prev) => ({ ...prev, mainVolume }))
+            }
+            onToggleFill={() =>
+              setRytmState((prev) => ({ ...prev, fillActive: !prev.fillActive }))
+            }
+            onToggleRetrig={() =>
+              setRytmState((prev) => ({ ...prev, retrigOn: !prev.retrigOn }))
+            }
+            onToggleAccent={() =>
+              setRytmState((prev) => ({ ...prev, accentOn: !prev.accentOn }))
+            }
+            onToggleRecordArm={() =>
+              setRytmState((prev) => ({ ...prev, recordArmed: !prev.recordArmed }))
+            }
+            onSelectPattern={(activePatternIndex) =>
+              setRytmState((prev) => ({ ...prev, activePatternIndex }))
+            }
+            onLoadPreset={(presetId) => {
+              const preset = RYTM_PRESETS.find((p) => p.id === presetId);
+              setRytmState((prev) => loadRytmPreset(prev, presetId));
+              if (preset) {
+                setState((prev) => ({ ...prev, bpm: preset.bpm }));
+              }
+            }}
+            onClearVoice={() =>
+              setRytmState((prev) => clearRytmVoice(prev, prev.selectedVoice))
+            }
+          />
+        )}
       </section>
 
       {/* Quiet studio footer with mobile crank fallback & compact shortcut guide */}
@@ -1302,8 +1425,9 @@ export default function App() {
               unitMode === 'R8' ||
               unitMode === 'MPC3000' ||
               unitMode === 'TR909' ||
-              unitMode === 'OCTATRACK'
-            ? 'max-w-[1000px]'
+              unitMode === 'OCTATRACK' ||
+              unitMode === 'RYTM'
+            ? 'max-w-[1040px]'
             : 'max-w-[900px]'
         }`}
       >
@@ -1325,6 +1449,14 @@ export default function App() {
               <span>Crossfader: Morph Scene A↔B</span>
               <span aria-hidden="true">·</span>
               <span>Encoders: Drag vertically</span>
+            </>
+          ) : unitMode === 'RYTM' ? (
+            <>
+              <span>Pads 1–12: Play / Mute</span>
+              <span aria-hidden="true">·</span>
+              <span>QPER: Macro Drive</span>
+              <span aria-hidden="true">·</span>
+              <span>FILL: Drum Fill</span>
             </>
           ) : unitMode === 'R8' ? (
             <>
@@ -1359,7 +1491,8 @@ export default function App() {
             unitMode !== 'R8' &&
             unitMode !== 'MPC3000' &&
             unitMode !== 'TR909' &&
-            unitMode !== 'OCTATRACK' && (
+            unitMode !== 'OCTATRACK' &&
+            unitMode !== 'RYTM' && (
             <div className="flex items-center gap-1 sm:hidden">
               <button
                 type="button"
@@ -1410,6 +1543,8 @@ export default function App() {
                 setTr909State((prev) => loadTr909Preset(prev, 'detroit-909'));
               } else if (unitMode === 'OCTATRACK') {
                 setOctatrackState((prev) => loadOctatrackPreset(prev, 'dub-techno'));
+              } else if (unitMode === 'RYTM') {
+                setRytmState((prev) => loadRytmPreset(prev, 'cinder'));
               } else if (unitMode === 'ALL') {
                 setState(loadPresetIntoActivePattern(state, 'berlin-138'));
                 setTr808State((prev) => loadTr808Preset(prev, 'electro'));
@@ -1417,6 +1552,7 @@ export default function App() {
                 setMpcState((prev) => loadMpcPreset(prev, 'boom-bap'));
                 setTr909State((prev) => loadTr909Preset(prev, 'detroit-909'));
                 setOctatrackState((prev) => loadOctatrackPreset(prev, 'dub-techno'));
+                setRytmState((prev) => loadRytmPreset(prev, 'cinder'));
               } else {
                 setState(loadPresetIntoActivePattern(state, 'berlin-138'));
               }
@@ -1433,6 +1569,8 @@ export default function App() {
                 ? 'Reload DETROIT groove'
                 : unitMode === 'OCTATRACK'
                 ? 'Reload DUB TECHNO groove'
+                : unitMode === 'RYTM'
+                ? 'Reload K109:CINDER kit'
                 : 'Reload default groove'
             }
           >
