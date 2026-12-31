@@ -426,6 +426,8 @@ class SequentiaAudioEngine {
   private reverbReturn: GainNode | null = null;
   private delayReturn: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
+  private analyserL: AnalyserNode | null = null;
+  private analyserR: AnalyserNode | null = null;
   private timerId: number | null = null;
   private isPlaying = false;
   private nextNoteTime = 0;
@@ -434,7 +436,11 @@ class SequentiaAudioEngine {
   private stateGetter: (() => SequencerState) | null = null;
   private onStepCallback: ((step: number, bar: number) => void) | null = null;
   private trackPeaks = new Float32Array(12);
-  private waveformData = new Uint8Array(128);
+  private waveformData = new Uint8Array(256);
+  private spectrumData = new Uint8Array(256);
+  private scopeFloatData = new Float32Array(512);
+  private leftFloatData = new Float32Array(256);
+  private rightFloatData = new Float32Array(256);
   private recorderNode: ScriptProcessorNode | null = null;
   private recorderSink: GainNode | null = null;
   private isRecording = false;
@@ -481,7 +487,16 @@ class SequentiaAudioEngine {
     masterGain.gain.value = 0.82;
 
     const analyser = ctx.createAnalyser();
-    analyser.fftSize = 256;
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.76;
+
+    const splitter = ctx.createChannelSplitter(2);
+    const analyserL = ctx.createAnalyser();
+    analyserL.fftSize = 256;
+    analyserL.smoothingTimeConstant = 0.5;
+    const analyserR = ctx.createAnalyser();
+    analyserR.fftSize = 256;
+    analyserR.smoothingTimeConstant = 0.5;
 
     // Reverb chain
     const convolver = ctx.createConvolver();
@@ -525,6 +540,9 @@ class SequentiaAudioEngine {
     compressor.connect(masterGain);
     masterGain.connect(analyser);
     analyser.connect(ctx.destination);
+    masterGain.connect(splitter);
+    splitter.connect(analyserL, 0);
+    splitter.connect(analyserR, 1);
 
     // Real-time stereo PCM recording tap (silent sink prevents double playback)
     const recorderNode = ctx.createScriptProcessor(4096, 2, 2);
@@ -540,9 +558,7 @@ class SequentiaAudioEngine {
       this.recordLeftChunks.push(new Float32Array(inL));
       this.recordRightChunks.push(new Float32Array(inR));
     };
-    masterGain.connect(recorderNode);
-    recorderNode.connect(recorderSink);
-    recorderSink.connect(ctx.destination);
+    // Keep the real-time recording tap disconnected until recording starts so normal playback stays lightweight
 
     this.bus = { dry, reverbSend, delaySend, driveSend, noiseBuffer };
     this.masterFilter = masterFilter;
@@ -550,9 +566,15 @@ class SequentiaAudioEngine {
     this.reverbReturn = reverbReturn;
     this.delayReturn = delayReturn;
     this.analyser = analyser;
+    this.analyserL = analyserL;
+    this.analyserR = analyserR;
     this.recorderNode = recorderNode;
     this.recorderSink = recorderSink;
     this.waveformData = new Uint8Array(analyser.frequencyBinCount);
+    this.spectrumData = new Uint8Array(analyser.frequencyBinCount);
+    this.scopeFloatData = new Float32Array(analyser.fftSize);
+    this.leftFloatData = new Float32Array(analyserL.fftSize);
+    this.rightFloatData = new Float32Array(analyserR.fftSize);
   }
 
   public syncParams(state: SequencerState) {
@@ -652,10 +674,13 @@ class SequentiaAudioEngine {
 
   public startRecording(): boolean {
     this.init();
-    if (!this.ctx || !this.recorderNode) return false;
+    if (!this.ctx || !this.masterGain || !this.recorderNode || !this.recorderSink) return false;
     this.recordLeftChunks = [];
     this.recordRightChunks = [];
     this.recordStartMs = performance.now();
+    this.masterGain.connect(this.recorderNode);
+    this.recorderNode.connect(this.recorderSink);
+    this.recorderSink.connect(this.ctx.destination);
     this.isRecording = true;
     return true;
   }
@@ -663,6 +688,21 @@ class SequentiaAudioEngine {
   public stopRecording(): { blob: Blob; duration: number } | null {
     if (!this.isRecording) return this.lastRecording;
     this.isRecording = false;
+    try {
+      this.masterGain?.disconnect(this.recorderNode!);
+    } catch {
+      // ignore if already disconnected
+    }
+    try {
+      this.recorderNode?.disconnect();
+    } catch {
+      // ignore if already disconnected
+    }
+    try {
+      this.recorderSink?.disconnect();
+    } catch {
+      // ignore if already disconnected
+    }
     const sampleRate = this.ctx?.sampleRate ?? 44100;
     const left = mergeFloat32Chunks(this.recordLeftChunks);
     const right = mergeFloat32Chunks(this.recordRightChunks);
@@ -710,6 +750,39 @@ class SequentiaAudioEngine {
       this.waveformData.fill(128);
     }
     return this.waveformData;
+  }
+
+  public getAnalyzerSnapshot(): {
+    spectrum: Uint8Array;
+    scope: Float32Array;
+    left: Float32Array;
+    right: Float32Array;
+    active: boolean;
+  } {
+    if (this.analyser && this.analyserL && this.analyserR && this.ctx && this.ctx.state === 'running') {
+      this.analyser.getByteFrequencyData(this.spectrumData as Uint8Array<ArrayBuffer>);
+      this.analyser.getFloatTimeDomainData(this.scopeFloatData as Float32Array<ArrayBuffer>);
+      this.analyserL.getFloatTimeDomainData(this.leftFloatData as Float32Array<ArrayBuffer>);
+      this.analyserR.getFloatTimeDomainData(this.rightFloatData as Float32Array<ArrayBuffer>);
+      return {
+        spectrum: this.spectrumData,
+        scope: this.scopeFloatData,
+        left: this.leftFloatData,
+        right: this.rightFloatData,
+        active: true,
+      };
+    }
+    this.spectrumData.fill(0);
+    this.scopeFloatData.fill(0);
+    this.leftFloatData.fill(0);
+    this.rightFloatData.fill(0);
+    return {
+      spectrum: this.spectrumData,
+      scope: this.scopeFloatData,
+      left: this.leftFloatData,
+      right: this.rightFloatData,
+      active: false,
+    };
   }
 
   private scheduler() {
