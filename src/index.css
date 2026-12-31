@@ -527,5 +527,84 @@
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.55);
 }
 
+/* Elektron Octatrack MKII Hardware Styles */
+.ot-chassis {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.025) 0.7px, transparent 0.7px),
+    linear-gradient(180deg, #1b1c1f 0%, #111215 58%, #0b0c0e 100%);
+  background-size: 3px 3px, 100% 100%;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.14),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.8),
+    0 28px 60px -14px rgba(0, 0, 0, 0.62),
+    0 10px 22px -6px rgba(0, 0, 0, 0.35);
+}
 
+.ot-oled {
+  background: linear-gradient(180deg, #060709 0%, #0b0d11 100%);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+}
 
+.ot-knob {
+  background: radial-gradient(circle at 36% 28%, #3c3e44 0%, #1a1b1f 62%, #0c0d0f 100%);
+  box-shadow:
+    0 4px 7px rgba(0, 0, 0, 0.65),
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    0 0 0 1px rgba(0, 0, 0, 0.75);
+}
+
+.ot-key {
+  background: linear-gradient(180deg, #3c3f45 0%, #27292e 100%);
+  box-shadow:
+    0 2px 0 #0a0b0d,
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 50ms ease, filter 50ms ease;
+}
+
+.ot-key:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 0.5px 0 #0a0b0d;
+}
+
+.ot-key-func {
+  background: linear-gradient(180deg, #a7adb4 0%, #7d838a 100%);
+  box-shadow:
+    0 2px 0 #181a1d,
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.ot-trig-key {
+  background: linear-gradient(180deg, #35383e 0%, #202226 100%);
+  box-shadow:
+    0 3px 0 #090a0c,
+    0 4px 8px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform 50ms ease;
+}
+
+.ot-trig-key:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #090a0c;
+}
+
+.ot-crossfader-rail {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.25) 0,
+      rgba(255, 255, 255, 0.25) 1px,
+      transparent 1px,
+      transparent 10px
+    ),
+    linear-gradient(180deg, #16181c 0%, #090a0c 50%, #1b1d22 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+
+.ot-crossfader-cap {
+  background: linear-gradient(90deg, #62676f 0%, #cfd3d8 32%, #f4f5f7 50%, #9fa4ac 72%, #555961 100%);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}

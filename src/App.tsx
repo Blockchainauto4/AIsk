@@ -1,4 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { auditionOctatrackTrack, triggerOctatrackStep } from './audio/octatrackEngine';
+import {
+  clearOctatrackTrack,
+  createInitialOctatrackState,
+  loadOctatrackPreset,
+  OCTATRACK_PRESETS,
+  OCTATRACK_SCENE_MODES,
+  OCTATRACK_STORAGE_KEY,
+  OCTATRACK_TRACK_META,
+  OctatrackState,
+  parseStoredOctatrackState,
+  toggleOctatrackMute,
+  toggleOctatrackStep,
+  updateOctatrackEncoder,
+} from './core/octatrackLogic';
 import { synthEngine } from './audio/synthEngine';
 import { auditionTr909Voice, triggerTr909Step } from './audio/tr909Engine';
 import {
@@ -70,6 +85,7 @@ import {
   adjustTrackLevel,
 } from './core/sequencerLogic';
 import { Mpc3000Shell } from './components/Mpc3000Shell';
+import { OctatrackShell } from './components/OctatrackShell';
 import { PlaydateShell } from './components/PlaydateShell';
 import { R8Shell } from './components/R8Shell';
 import { Tr808Shell } from './components/Tr808Shell';
@@ -107,7 +123,7 @@ function loadInitialState(): SequencerState {
   return stored;
 }
 
-type UnitMode = 'SEQUENTIA' | 'TR808' | 'R8' | 'MPC3000' | 'TR909' | 'ALL';
+type UnitMode = 'SEQUENTIA' | 'TR808' | 'R8' | 'MPC3000' | 'TR909' | 'OCTATRACK' | 'ALL';
 
 function loadInitialUnitMode(): UnitMode {
   if (typeof window !== 'undefined') {
@@ -117,6 +133,7 @@ function loadInitialUnitMode(): UnitMode {
     if (u === 'r8' || u === 'r-8') return 'R8';
     if (u === 'mpc' || u === 'mpc3000' || u === 'mpc-3000') return 'MPC3000';
     if (u === '909' || u === 'tr909' || u === 'tr-909') return 'TR909';
+    if (u === 'ot' || u === 'octa' || u === 'octatrack') return 'OCTATRACK';
     if (u === 'all' || u === 'dual' || u === 'both' || u === 'rack') return 'ALL';
     if (u === 'sequentia') return 'SEQUENTIA';
   }
@@ -143,6 +160,11 @@ function loadInitialTr909State(): Tr909State {
   return parseStoredTr909State(window.localStorage.getItem(TR909_STORAGE_KEY));
 }
 
+function loadInitialOctatrackState(): OctatrackState {
+  if (typeof window === 'undefined') return createInitialOctatrackState();
+  return parseStoredOctatrackState(window.localStorage.getItem(OCTATRACK_STORAGE_KEY));
+}
+
 export default function App() {
   const [unitMode, setUnitMode] = useState<UnitMode>(loadInitialUnitMode);
   const [state, setState] = useState<SequencerState>(loadInitialState);
@@ -150,6 +172,7 @@ export default function App() {
   const [r8State, setR8State] = useState<R8State>(loadInitialR8State);
   const [mpcState, setMpcState] = useState<Mpc3000State>(loadInitialMpcState);
   const [tr909State, setTr909State] = useState<Tr909State>(loadInitialTr909State);
+  const [octatrackState, setOctatrackState] = useState<OctatrackState>(loadInitialOctatrackState);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playheadStep, setPlayheadStep] = useState(0);
   const [currentBar, setCurrentBar] = useState(0);
@@ -170,6 +193,8 @@ export default function App() {
   mpcRef.current = mpcState;
   const tr909Ref = useRef(tr909State);
   tr909Ref.current = tr909State;
+  const octatrackRef = useRef(octatrackState);
+  octatrackRef.current = octatrackState;
 
   // Persist to localStorage whenever state meaningfully changes
   useEffect(() => {
@@ -216,13 +241,23 @@ export default function App() {
     }
   }, [tr909State]);
 
-  // Connect TR-808, R-8, MPC3000, and TR-909 to shared sample-accurate clock & master bus
+  // Persist Octatrack MKII state to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(OCTATRACK_STORAGE_KEY, JSON.stringify(octatrackState));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [octatrackState]);
+
+  // Connect TR-808, R-8, MPC3000, TR-909, and Octatrack to shared sample-accurate clock & master bus
   useEffect(() => {
     const useSequentia = unitMode === 'SEQUENTIA' || unitMode === 'ALL';
     const useTr808 = unitMode === 'TR808' || unitMode === 'ALL';
     const useR8 = unitMode === 'R8' || unitMode === 'ALL';
     const useMpc = unitMode === 'MPC3000' || unitMode === 'ALL';
     const useTr909 = unitMode === 'TR909' || unitMode === 'ALL';
+    const useOctatrack = unitMode === 'OCTATRACK' || unitMode === 'ALL';
 
     synthEngine.setSequentiaMuted(!useSequentia);
 
@@ -270,11 +305,23 @@ export default function App() {
         : null,
     );
 
+    synthEngine.registerExternalStepHook(
+      'octatrack',
+      useOctatrack
+        ? (ctx, time, stepIdx) => {
+            const master = synthEngine.getMasterContext();
+            if (!master) return;
+            triggerOctatrackStep(ctx, time, stepIdx, octatrackRef.current, master.destination, master.noiseBuffer);
+          }
+        : null,
+    );
+
     return () => {
       synthEngine.registerExternalStepHook('tr808', null);
       synthEngine.registerExternalStepHook('r8', null);
       synthEngine.registerExternalStepHook('mpc3000', null);
       synthEngine.registerExternalStepHook('tr909', null);
+      synthEngine.registerExternalStepHook('octatrack', null);
       synthEngine.setSequentiaMuted(false);
     };
   }, [unitMode]);
@@ -517,7 +564,13 @@ export default function App() {
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         handleToggleRecord();
-      } else if (unitMode === 'TR808' || unitMode === 'R8' || unitMode === 'MPC3000' || unitMode === 'TR909') {
+      } else if (
+        unitMode === 'TR808' ||
+        unitMode === 'R8' ||
+        unitMode === 'MPC3000' ||
+        unitMode === 'TR909' ||
+        unitMode === 'OCTATRACK'
+      ) {
         return;
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
@@ -570,19 +623,23 @@ export default function App() {
         className={`flex w-full flex-wrap items-center justify-between gap-2 ${
           unitMode === 'ALL'
             ? 'max-w-[1440px]'
-            : unitMode === 'TR808' || unitMode === 'R8' || unitMode === 'MPC3000' || unitMode === 'TR909'
+            : unitMode === 'TR808' ||
+              unitMode === 'R8' ||
+              unitMode === 'MPC3000' ||
+              unitMode === 'TR909' ||
+              unitMode === 'OCTATRACK'
             ? 'max-w-[1000px]'
             : 'max-w-[1040px]'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-2.5">
           <h1 className="font-display text-[22px] font-extrabold tracking-[0.04em] text-[#181a1d] whitespace-nowrap">
             SEQUENTIA
           </h1>
 
           {/* Compact Unit Switcher */}
           <div
-            className="flex flex-wrap items-center rounded-md border border-[#181a1d]/15 bg-white/70 p-0.5 text-[11px] font-semibold"
+            className="flex max-w-full flex-nowrap items-center overflow-x-auto rounded-md border border-[#181a1d]/15 bg-white/70 p-0.5 text-[10.5px] font-semibold sm:text-[11px]"
             role="group"
             aria-label="Hardware unit view"
           >
@@ -593,6 +650,7 @@ export default function App() {
                 { id: 'R8', label: 'R-8' },
                 { id: 'MPC3000', label: 'MPC3000' },
                 { id: 'TR909', label: 'TR-909' },
+                { id: 'OCTATRACK', label: 'Octatrack' },
                 { id: 'ALL', label: 'All' },
               ] as const
             ).map((opt) => (
@@ -601,7 +659,7 @@ export default function App() {
                 type="button"
                 onClick={() => setUnitMode(opt.id)}
                 aria-pressed={unitMode === opt.id}
-                className={`cursor-pointer rounded-[4px] px-2 py-1 transition-colors whitespace-nowrap sm:px-2.5 ${
+                className={`cursor-pointer rounded-[4px] px-1.5 py-1 transition-colors whitespace-nowrap sm:px-2 ${
                   unitMode === opt.id
                     ? 'bg-[#181a1d] text-white'
                     : 'text-[#3b4046] hover:text-[#181a1d]'
@@ -667,7 +725,13 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              if (unitMode === 'TR808' || unitMode === 'R8' || unitMode === 'MPC3000' || unitMode === 'TR909') {
+              if (
+                unitMode === 'TR808' ||
+                unitMode === 'R8' ||
+                unitMode === 'MPC3000' ||
+                unitMode === 'TR909' ||
+                unitMode === 'OCTATRACK'
+              ) {
                 setUnitMode('SEQUENTIA');
                 handleSelectTab('SET');
               } else {
@@ -1145,6 +1209,80 @@ export default function App() {
             }
           />
         )}
+        {(unitMode === 'OCTATRACK' || unitMode === 'ALL') && (
+          <OctatrackShell
+            state={octatrackState}
+            bpm={state.bpm}
+            isPlaying={isPlaying}
+            playheadStep={playheadStep}
+            onChangeBpm={(bpm) =>
+              setState((prev) => ({
+                ...prev,
+                bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, bpm)),
+              }))
+            }
+            onTogglePlay={togglePlay}
+            onSelectTrack={(selectedTrack) =>
+              setOctatrackState((prev) => ({ ...prev, selectedTrack }))
+            }
+            onAuditionTrack={(trackId) => auditionOctatrackTrack(trackId, octatrackRef.current)}
+            onToggleMute={(trackId) =>
+              setOctatrackState((prev) => toggleOctatrackMute(prev, trackId))
+            }
+            onSelectPage={(activePage) =>
+              setOctatrackState((prev) => ({ ...prev, activePage }))
+            }
+            onUpdateEncoder={(trackId, key, value) =>
+              setOctatrackState((prev) => updateOctatrackEncoder(prev, trackId, key, value))
+            }
+            onToggleStep={(stepIdx) =>
+              setOctatrackState((prev) => {
+                const trackMeta = OCTATRACK_TRACK_META[prev.selectedTrack] ?? OCTATRACK_TRACK_META[0];
+                const next = toggleOctatrackStep(prev, trackMeta.id, stepIdx);
+                const turnedOn = next.patterns[next.activePatternIndex].steps[trackMeta.id][stepIdx];
+                if (turnedOn) auditionOctatrackTrack(trackMeta.id, next);
+                return next;
+              })
+            }
+            onChangeCrossfader={(crossfader) =>
+              setOctatrackState((prev) => ({ ...prev, crossfader }))
+            }
+            onCycleSceneMode={() =>
+              setOctatrackState((prev) => {
+                const idx = OCTATRACK_SCENE_MODES.indexOf(prev.sceneMode);
+                return {
+                  ...prev,
+                  sceneMode: OCTATRACK_SCENE_MODES[(idx + 1) % OCTATRACK_SCENE_MODES.length],
+                };
+              })
+            }
+            onToggleRecordArm={() =>
+              setOctatrackState((prev) => ({ ...prev, recordArmed: !prev.recordArmed }))
+            }
+            onChangeMaster={(masterVolume) =>
+              setOctatrackState((prev) => ({ ...prev, masterVolume }))
+            }
+            onChangeHeadphones={(headphonesVol) =>
+              setOctatrackState((prev) => ({ ...prev, headphonesVol }))
+            }
+            onSelectPattern={(activePatternIndex) =>
+              setOctatrackState((prev) => ({ ...prev, activePatternIndex }))
+            }
+            onLoadPreset={(presetId) => {
+              const preset = OCTATRACK_PRESETS.find((p) => p.id === presetId);
+              setOctatrackState((prev) => loadOctatrackPreset(prev, presetId));
+              if (preset) {
+                setState((prev) => ({ ...prev, bpm: preset.bpm }));
+              }
+            }}
+            onClearTrack={() =>
+              setOctatrackState((prev) => {
+                const trackMeta = OCTATRACK_TRACK_META[prev.selectedTrack] ?? OCTATRACK_TRACK_META[0];
+                return clearOctatrackTrack(prev, trackMeta.id);
+              })
+            }
+          />
+        )}
       </section>
 
       {/* Quiet studio footer with mobile crank fallback & compact shortcut guide */}
@@ -1152,7 +1290,11 @@ export default function App() {
         className={`flex w-full flex-wrap items-center justify-between gap-3 border-t border-[#181a1d]/10 pt-3 text-[12px] text-[#555a61] ${
           unitMode === 'ALL'
             ? 'max-w-[1440px]'
-            : unitMode === 'TR808' || unitMode === 'R8' || unitMode === 'MPC3000' || unitMode === 'TR909'
+            : unitMode === 'TR808' ||
+              unitMode === 'R8' ||
+              unitMode === 'MPC3000' ||
+              unitMode === 'TR909' ||
+              unitMode === 'OCTATRACK'
             ? 'max-w-[1000px]'
             : 'max-w-[900px]'
         }`}
@@ -1167,6 +1309,14 @@ export default function App() {
               <span>Keys: Toggle steps</span>
               <span aria-hidden="true">·</span>
               <span>Knobs: Drag vertically or scroll</span>
+            </>
+          ) : unitMode === 'OCTATRACK' ? (
+            <>
+              <span>T1–T8: Select / Dub</span>
+              <span aria-hidden="true">·</span>
+              <span>Crossfader: Morph Scene A↔B</span>
+              <span aria-hidden="true">·</span>
+              <span>Encoders: Drag vertically</span>
             </>
           ) : unitMode === 'R8' ? (
             <>
@@ -1197,7 +1347,11 @@ export default function App() {
 
         <div className="flex items-center gap-3">
           {/* Touch/Mobile crank quick step buttons */}
-          {unitMode !== 'TR808' && unitMode !== 'R8' && unitMode !== 'MPC3000' && unitMode !== 'TR909' && (
+          {unitMode !== 'TR808' &&
+            unitMode !== 'R8' &&
+            unitMode !== 'MPC3000' &&
+            unitMode !== 'TR909' &&
+            unitMode !== 'OCTATRACK' && (
             <div className="flex items-center gap-1 sm:hidden">
               <button
                 type="button"
@@ -1246,12 +1400,15 @@ export default function App() {
                 setMpcState((prev) => loadMpcPreset(prev, 'boom-bap'));
               } else if (unitMode === 'TR909') {
                 setTr909State((prev) => loadTr909Preset(prev, 'detroit-909'));
+              } else if (unitMode === 'OCTATRACK') {
+                setOctatrackState((prev) => loadOctatrackPreset(prev, 'dub-techno'));
               } else if (unitMode === 'ALL') {
                 setState(loadPresetIntoActivePattern(state, 'berlin-138'));
                 setTr808State((prev) => loadTr808Preset(prev, 'electro'));
                 setR8State((prev) => loadR8Preset(prev, 'human-groove'));
                 setMpcState((prev) => loadMpcPreset(prev, 'boom-bap'));
                 setTr909State((prev) => loadTr909Preset(prev, 'detroit-909'));
+                setOctatrackState((prev) => loadOctatrackPreset(prev, 'dub-techno'));
               } else {
                 setState(loadPresetIntoActivePattern(state, 'berlin-138'));
               }
@@ -1266,6 +1423,8 @@ export default function App() {
                 ? 'Reload BOOM BAP 94 groove'
                 : unitMode === 'TR909'
                 ? 'Reload DETROIT groove'
+                : unitMode === 'OCTATRACK'
+                ? 'Reload DUB TECHNO groove'
                 : 'Reload default groove'
             }
           >
