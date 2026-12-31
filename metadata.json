@@ -1,0 +1,6 @@
+{
+  "name": "SEQUENTIA",
+  "description": "Tactile 1-bit LCD handheld groovebox and 12-track step sequencer simulator with synthesized Web Audio voices and an interactive crank.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

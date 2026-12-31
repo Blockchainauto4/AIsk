@@ -1,0 +1,531 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #e4e6e9;
+    color: #181a1d;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  button {
+    font-family: inherit;
+  }
+
+  button:focus-visible,
+  [role="slider"]:focus-visible {
+    outline: 2px solid #181a1d;
+    outline-offset: 2px;
+  }
+}
+
+/* Tactile studio backdrop with subtle soft tabletop falloff */
+.studio-surface {
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 44%, #f2f3f5 0%, #e4e6e9 56%, #d5d8dd 100%);
+}
+
+/* Matte molded canary-yellow Playdate shell */
+.playdate-body {
+  background-color: #ffc914;
+  background-image:
+    radial-gradient(rgba(95, 64, 0, 0.05) 0.7px, transparent 0.7px),
+    linear-gradient(
+      158deg,
+      #ffe047 0%,
+      #ffd01c 24%,
+      #ffc107 62%,
+      #e8a900 100%
+    );
+  background-size: 4px 4px, 100% 100%;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 250, 220, 0.8),
+    inset 0 -5px 8px rgba(155, 102, 0, 0.45),
+    inset 2px 0 4px rgba(255, 245, 195, 0.45),
+    inset -3px 0 6px rgba(168, 114, 0, 0.38),
+    0 28px 56px -14px rgba(24, 26, 30, 0.34),
+    0 10px 20px -6px rgba(24, 26, 30, 0.2),
+    0 2px 0 #d19600;
+}
+
+/* Machined metallic corner bolt ring */
+.metal-bolt {
+  background: radial-gradient(
+    circle at 32% 30%,
+    #eceff2 0%,
+    #b7bec5 42%,
+    #777f88 78%,
+    #4c5259 100%
+  );
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.8),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.45),
+    0 1px 1px rgba(255, 245, 185, 0.55);
+}
+
+.metal-bolt-hole {
+  background: radial-gradient(circle at 40% 40%, #5a6067 0%, #2c3035 72%, #181a1d 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.75);
+}
+
+/* Reflective Sharp Memory 1-bit monochrome LCD */
+.memory-lcd {
+  background-color: #c2c8c0;
+  color: #151916;
+  background-image:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.14) 0%, transparent 40%, rgba(20, 26, 22, 0.07) 100%),
+    linear-gradient(rgba(20, 25, 22, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 25, 22, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 3px 3px, 3px 3px;
+  box-shadow:
+    inset 0 2px 8px rgba(10, 14, 12, 0.28),
+    inset 0 0 0 1px rgba(10, 14, 12, 0.18);
+  font-variant-numeric: tabular-nums;
+}
+
+.memory-lcd-dither {
+  background-image:
+    repeating-conic-gradient(#151916 0% 25%, #2d332e 0% 50%);
+  background-size: 4px 4px;
+}
+
+/* Recessed screen bezel */
+.lcd-bezel {
+  background: linear-gradient(160deg, #1b1e1c 0%, #101210 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.8),
+    0 1px 0 rgba(255, 240, 175, 0.65),
+    0 -1px 1px rgba(145, 102, 0, 0.5);
+}
+
+/* Raised tactile yellow A/B and menu buttons */
+.hw-button-ring {
+  background: radial-gradient(circle at 38% 28%, #ffe159 0%, #f7be05 68%, #d29c00 100%);
+  box-shadow:
+    0 3px 5px rgba(118, 82, 0, 0.45),
+    0 1px 1px rgba(90, 62, 0, 0.5),
+    inset 0 1.5px 2px rgba(255, 252, 222, 0.85),
+    inset 0 -2px 3px rgba(145, 100, 0, 0.35);
+  transition: transform 65ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 65ms ease;
+}
+
+.hw-button-ring:active,
+.hw-button-ring[data-pressed="true"] {
+  transform: translateY(2px) scale(0.975);
+  box-shadow:
+    0 1px 2px rgba(118, 82, 0, 0.4),
+    inset 0 1px 2px rgba(255, 248, 200, 0.65),
+    inset 0 -1px 2px rgba(120, 84, 0, 0.45);
+}
+
+/* Tactile yellow D-pad */
+.hw-dpad-surface {
+  background: linear-gradient(155deg, #ffda42 0%, #f7be05 55%, #de9f00 100%);
+  box-shadow:
+    0 4px 6px rgba(118, 82, 0, 0.42),
+    inset 0 1.5px 2px rgba(255, 252, 222, 0.82),
+    inset 0 -2px 3px rgba(145, 98, 0, 0.38);
+  transition: transform 65ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Oblong speaker cavity */
+.speaker-slot {
+  background: linear-gradient(180deg, #a7adb3 0%, #cfd4d8 45%, #888f96 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(20, 24, 28, 0.65),
+    0 1px 0 rgba(255, 242, 180, 0.6);
+}
+
+.speaker-grille-pattern {
+  background-image:
+    radial-gradient(ellipse 2.4px 3.6px at 50% 50%, #1c2024 62%, transparent 68%);
+  background-size: 6px 8px;
+}
+
+/* Crank metal arm */
+.crank-metal {
+  background: linear-gradient(
+    90deg,
+    #878e96 0%,
+    #dfe3e6 32%,
+    #f6f8fa 52%,
+    #9fa6ae 78%,
+    #636970 100%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    0 4px 10px rgba(0, 0, 0, 0.25);
+}
+
+.crank-handle-yellow {
+  background: linear-gradient(
+    180deg,
+    #ffe366 0%,
+    #ffc70e 42%,
+    #df9f00 88%,
+    #b58000 100%
+  );
+  box-shadow:
+    inset 0 2px 2px rgba(255, 252, 224, 0.8),
+    inset 0 -2px 3px rgba(118, 82, 0, 0.45),
+    0 6px 14px rgba(0, 0, 0, 0.28);
+}
+
+/* Audio jack cable stub */
+.audio-plug {
+  background: linear-gradient(
+    90deg,
+    #cfd3d7 0%,
+    #f4f5f7 35%,
+    #e5e7ea 68%,
+    #b7bcc2 100%
+  );
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.9),
+    0 6px 14px rgba(24, 26, 30, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-button-ring,
+  .hw-dpad-surface {
+    transition: none;
+  }
+}
+
+.lcd-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.lcd-scroll::-webkit-scrollbar-thumb {
+  background: #151916;
+}
+
+/* TR-808 Rhythm Composer Hardware Styles */
+.tr808-chassis {
+  background: linear-gradient(180deg, #25272a 0%, #1d1f22 54%, #17181b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.65),
+    0 26px 56px -14px rgba(18, 20, 24, 0.48),
+    0 8px 18px -6px rgba(18, 20, 24, 0.28);
+}
+
+.tr808-cheek {
+  background: linear-gradient(90deg, #0d0e10 0%, #1d1e21 42%, #131416 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.8);
+}
+
+.tr808-subpanel {
+  background: linear-gradient(180deg, #8e908c 0%, #7d7f7b 55%, #6e706d 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.28),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.tr808-knob {
+  background: radial-gradient(circle at 32% 28%, #3a3d42 0%, #1c1e21 62%, #0e0f11 100%);
+  box-shadow:
+    0 3px 5px rgba(0, 0, 0, 0.62),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+}
+
+.tr808-step-key {
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.42),
+    0 4px 7px rgba(0, 0, 0, 0.32),
+    inset 0 2px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 2px rgba(0, 0, 0, 0.22);
+  transition: transform 60ms ease, filter 60ms ease;
+}
+
+.tr808-step-key:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.45),
+    inset 0 2px 3px rgba(0, 0, 0, 0.32);
+}
+
+.tr808-led-on {
+  background: radial-gradient(circle at 38% 35%, #ffd2c4 0%, #ff442b 45%, #c91808 100%);
+  box-shadow: 0 0 6px rgba(255, 62, 36, 0.85), inset 0 0 2px rgba(255, 240, 230, 0.7);
+}
+
+.tr808-led-off {
+  background: radial-gradient(circle at 38% 35%, #69231b 0%, #3a110d 72%, #240907 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.tr808-cream-btn {
+  background: linear-gradient(180deg, #f3efd8 0%, #dfd7b4 65%, #c8be96 100%);
+  box-shadow:
+    0 3px 0 #7b745a,
+    0 5px 8px rgba(0, 0, 0, 0.35),
+    inset 0 2px 1px rgba(255, 255, 255, 0.72);
+}
+
+.tr808-cream-btn:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #7b745a,
+    inset 0 2px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* Roland R-8 Human Rhythm Composer Hardware Styles */
+.r8-chassis {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.02) 0.7px, transparent 0.7px),
+    linear-gradient(180deg, #3c4043 0%, #323538 58%, #282b2e 100%);
+  background-size: 3px 3px, 100% 100%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.55),
+    0 26px 56px -14px rgba(18, 20, 24, 0.48),
+    0 8px 18px -6px rgba(18, 20, 24, 0.28);
+}
+
+.r8-lcd {
+  background-color: #9ba58a;
+  color: #171d14;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, transparent 45%, rgba(0, 0, 0, 0.08) 100%),
+    linear-gradient(rgba(20, 26, 16, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 26, 16, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 3px 3px, 3px 3px;
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.38),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.28);
+  font-variant-numeric: tabular-nums;
+}
+
+.r8-fader-track {
+  background: linear-gradient(90deg, #0d0e10 0%, #1c1e20 50%, #0d0e10 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.r8-fader-cap {
+  background: linear-gradient(180deg, #272a2e 0%, #121416 42%, #1d2023 58%, #0c0d0e 100%);
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.r8-mem-btn {
+  background: linear-gradient(180deg, #25282b 0%, #16181a 100%);
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 55ms ease, box-shadow 55ms ease;
+}
+
+.r8-mem-btn:active,
+.r8-mem-btn[aria-pressed="true"] {
+  background: linear-gradient(180deg, #1b1d20 0%, #111315 100%);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.7),
+    inset 0 1px 2px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(173, 212, 146, 0.55);
+}
+
+.r8-pad {
+  background: linear-gradient(165deg, #202326 0%, #121416 58%, #0c0d0e 100%);
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.8),
+    0 4px 8px rgba(0, 0, 0, 0.35),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.14),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.65);
+  transition: transform 50ms ease, box-shadow 50ms ease;
+}
+
+.r8-pad:active,
+.r8-pad[data-hit="true"] {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.85),
+    inset 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* AKAI professional / Roger Linn MPC3000 Hardware Styles */
+.mpc-chassis {
+  background:
+    radial-gradient(rgba(70, 62, 48, 0.03) 0.7px, transparent 0.7px),
+    linear-gradient(180deg, #dfdcd1 0%, #d3cfc2 55%, #c5c0b2 100%);
+  background-size: 3px 3px, 100% 100%;
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.72),
+    inset 0 -4px 8px rgba(80, 74, 60, 0.25),
+    0 28px 56px -14px rgba(24, 24, 20, 0.42),
+    0 8px 18px -6px rgba(24, 24, 20, 0.22);
+}
+
+.mpc-bolster {
+  background: linear-gradient(180deg, #cbc6b8 0%, #b9b4a5 72%, #a29d8f 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.45),
+    inset 0 -2px 3px rgba(60, 56, 46, 0.28);
+}
+
+.mpc-lcd-bezel {
+  background: linear-gradient(165deg, #eceae2 0%, #d7d4c8 68%, #bbb7aa 100%);
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 3px rgba(80, 76, 66, 0.28);
+}
+
+.mpc-lcd {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(160deg, #3169d4 0%, #2457be 55%, #1d49a6 100%);
+  background-size: 3px 3px, 3px 3px, 100% 100%;
+  box-shadow:
+    inset 0 2px 9px rgba(8, 22, 60, 0.65),
+    0 0 0 1px rgba(18, 38, 86, 0.45);
+  color: #edf5ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.mpc-pad-well {
+  background: linear-gradient(180deg, #696e6c 0%, #5c6160 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.mpc-pad {
+  background: linear-gradient(165deg, #878988 0%, #737574 60%, #646665 100%);
+  box-shadow:
+    0 3px 0 #3f4140,
+    0 4px 6px rgba(0, 0, 0, 0.28),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
+    inset 0 -2px 2px rgba(0, 0, 0, 0.24);
+  transition: transform 45ms ease, box-shadow 45ms ease;
+}
+
+.mpc-pad:active,
+.mpc-pad[data-hit="true"] {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #3f4140,
+    inset 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.mpc-key-cream {
+  background: linear-gradient(180deg, #f2efe7 0%, #dfdbd0 100%);
+  box-shadow:
+    0 2px 0 #8d887a,
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.mpc-key-cream:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #8d887a;
+}
+
+.mpc-key-blue {
+  background: linear-gradient(180deg, #5da0be 0%, #4484a3 100%);
+  box-shadow:
+    0 2px 0 #265166,
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.mpc-key-blue:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #265166;
+}
+
+.mpc-key-red {
+  background: linear-gradient(180deg, #c9483b 0%, #a53126 100%);
+  box-shadow:
+    0 2px 0 #661c15,
+    inset 0 1px 0 rgba(255, 220, 215, 0.38);
+}
+
+.mpc-jog-wheel {
+  background: radial-gradient(circle at 35% 30%, #f5f5f3 0%, #c8c9c7 52%, #909290 100%);
+  box-shadow:
+    0 4px 8px rgba(0, 0, 0, 0.3),
+    inset 0 2px 2px rgba(255, 255, 255, 0.9),
+    inset 0 -3px 4px rgba(60, 62, 60, 0.35);
+}
+
+/* Roland TR-909 Rhythm Composer Hardware Styles */
+.tr909-chassis {
+  background:
+    radial-gradient(rgba(40, 48, 56, 0.025) 0.7px, transparent 0.7px),
+    linear-gradient(180deg, #eceeed 0%, #dfe2e2 56%, #d2d6d6 100%);
+  background-size: 3px 3px, 100% 100%;
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.9),
+    inset 0 -4px 8px rgba(60, 68, 74, 0.22),
+    0 26px 56px -14px rgba(20, 24, 30, 0.38),
+    0 8px 18px -6px rgba(20, 24, 30, 0.2);
+}
+
+.tr909-cheek {
+  background: linear-gradient(90deg, #747672 0%, #9b9d99 48%, #7b7d79 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.tr909-knob {
+  background: radial-gradient(circle at 34% 28%, #474a4f 0%, #1c1e22 65%, #0c0d10 100%);
+  box-shadow:
+    0 3px 5px rgba(0, 0, 0, 0.38),
+    inset 0 1px 1px rgba(255, 255, 255, 0.28);
+}
+
+.tr909-led-display {
+  background: linear-gradient(180deg, #1b0c0d 0%, #2c1012 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(60, 68, 78, 0.55);
+  color: #ff3c2e;
+  text-shadow: 0 0 8px rgba(255, 58, 42, 0.85);
+}
+
+.tr909-step-key {
+  background: linear-gradient(180deg, #f3f4f2 0%, #dbddd9 62%, #c3c6c0 100%);
+  box-shadow:
+    0 3px 0 #7b7e79,
+    0 4px 6px rgba(0, 0, 0, 0.2),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+  transition: transform 50ms ease, filter 50ms ease;
+}
+
+.tr909-step-key:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #7b7e79,
+    inset 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+.tr909-led-bar-on {
+  background: linear-gradient(180deg, #ff8d78 0%, #ff2b1a 60%, #c91408 100%);
+  box-shadow: 0 0 7px rgba(255, 48, 28, 0.9);
+}
+
+.tr909-led-bar-off {
+  background: linear-gradient(180deg, #6b3b37 0%, #3d211f 100%);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.55);
+}
+
+
+
