@@ -241,13 +241,16 @@ export default function App() {
     }
   }, [tr909State]);
 
-  // Persist Octatrack MKII state to localStorage
+  // Persist Octatrack MKII state to localStorage (debounced so crossfader/encoder drags stay smooth)
   useEffect(() => {
-    try {
-      window.localStorage.setItem(OCTATRACK_STORAGE_KEY, JSON.stringify(octatrackState));
-    } catch {
-      // ignore storage quota errors
-    }
+    const id = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(OCTATRACK_STORAGE_KEY, JSON.stringify(octatrackState));
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 200);
+    return () => window.clearTimeout(id);
   }, [octatrackState]);
 
   // Connect TR-808, R-8, MPC3000, TR-909, and Octatrack to shared sample-accurate clock & master bus
@@ -326,17 +329,22 @@ export default function App() {
     };
   }, [unitMode]);
 
-  // Smooth live track peak meter updates while playing
+  // Live track peak meter updates only when SEQUENTIA MIX view is visible (avoids wasted 60fps re-renders on other units)
+  const needsPeaks = isPlaying && (unitMode === 'SEQUENTIA' || unitMode === 'ALL') && state.view === 'MIX';
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!needsPeaks) return;
     let rafId = 0;
-    const tick = () => {
-      setPeaks(new Float32Array(synthEngine.getTrackPeaks()));
+    let lastMs = 0;
+    const tick = (now: number) => {
+      if (now - lastMs >= 40) {
+        lastMs = now;
+        setPeaks(new Float32Array(synthEngine.getTrackPeaks()));
+      }
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [isPlaying]);
+  }, [needsPeaks]);
 
   // Live recording timer
   useEffect(() => {

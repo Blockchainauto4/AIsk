@@ -718,6 +718,11 @@ class SequentiaAudioEngine {
     this.syncParams(state);
     const scheduleAheadTime = 0.09;
 
+    // Prevent runaway catch-up bursts after tab suspension or brief UI stalls
+    if (this.nextNoteTime < this.ctx.currentTime - 0.12) {
+      this.nextNoteTime = this.ctx.currentTime + 0.02;
+    }
+
     while (this.nextNoteTime < this.ctx.currentTime + scheduleAheadTime) {
       const stepToPlay = state.rollActive ? Math.floor(this.currentStep / 4) * 4 + (this.currentStep % 2) : this.currentStep;
       const tracks = getActiveTracks(state);
